@@ -3,346 +3,671 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Monitoreo Ejecutivo - Actividades e Inasistentes</title>
+    <meta name="description" content="Panel de monitoreo de atenciones e inasistencias">
+    <title>Monitoreo Ejecutivo | Actividades e Inasistencias</title>
     <script src="https://cdn.tailwindcss.com"></script>
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <script>
         tailwind.config = {
             theme: {
                 extend: {
                     fontFamily: { sans: ['Inter', 'sans-serif'] },
                     colors: {
-                        darker: '#0b0f19',
-                        dark: '#111827',
-                        card: '#1f2937',
-                        border: '#374151'
+                        darker: '#fff7f8',
+                        dark: '#ffffff',
+                        card: '#fff1f2',
+                        border: '#fecdd3'
                     }
                 }
             }
-        }
+        };
     </script>
     <style>
-        body { font-family: 'Inter', sans-serif; background-color: #0b0f19; color: #f3f4f6; }
-        .glass-panel { background: rgba(31, 41, 55, 0.75); backdrop-filter: blur(12px); border: 1px solid rgba(55, 65, 81, 0.5); }
-        ::-webkit-scrollbar { width: 6px; height: 6px; }
-        ::-webkit-scrollbar-track { background: #111827; }
-        ::-webkit-scrollbar-thumb { background: #374151; border-radius: 3px; }
+        body { font-family: 'Inter', sans-serif; background: #fff7f8; color: #1f2937; }
+        .glass-panel { background: rgba(255, 255, 255, .94); backdrop-filter: blur(12px); border: 1px solid rgba(244, 63, 94, .22); }
+        .table-wrap { max-height: 580px; }
+        th { position: sticky; top: 0; z-index: 1; }
+        ::-webkit-scrollbar { width: 7px; height: 7px; }
+        ::-webkit-scrollbar-track { background: #fff1f2; }
+        ::-webkit-scrollbar-thumb { background: #9f1239; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #e11d48; }
     </style>
 </head>
 <body class="min-h-screen flex flex-col">
-
-    <header class="glass-panel border-b border-border sticky top-0 z-40 px-6 py-4 flex flex-col md:flex-row justify-between items-center shadow-lg">
-        <div class="flex items-center space-x-3 mb-3 md:mb-0">
-            <div class="p-2.5 bg-blue-600/20 border border-blue-500/30 rounded-xl text-blue-400">
-                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"></path></svg>
+    <header class="glass-panel border-b border-border sticky top-0 z-40 px-5 py-4 shadow-lg">
+        <div class="max-w-[1600px] mx-auto flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+            <div class="flex items-center gap-3">
+                <div class="p-2.5 bg-red-600/20 border border-red-500/30 rounded-xl text-red-300" aria-hidden="true">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 00-2 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 002 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"></path></svg>
+                </div>
+                <div>
+                    <h1 class="text-lg sm:text-xl font-bold tracking-wide text-slate-900">Monitoreo de Actividades e Inasistencias</h1>
+                    <p id="last-update" class="text-xs text-gray-500">Cargando fuentes publicadas…</p>
+                </div>
             </div>
-            <div>
-                <h1 class="text-xl font-bold tracking-wide text-white">Monitoreo de Actividades e Inasistentes</h1>
-                <p class="text-xs text-gray-400">Sincronización Directa por Columnas Fijas</p>
+            <div class="flex flex-wrap items-center gap-2">
+                <span id="sync-status" role="status" class="text-xs px-3 py-1.5 rounded-full bg-red-500/10 text-red-700 border border-red-500/20 flex items-center gap-2">
+                    <span id="status-dot" class="w-2 h-2 rounded-full bg-red-400 animate-pulse"></span>
+                    <span id="status-text">Sincronizando datos…</span>
+                </span>
+                <button id="refresh-button" type="button" class="text-xs font-medium px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:bg-emerald-950 disabled:text-emerald-300 transition focus:outline-none focus:ring-2 focus:ring-emerald-400">
+                    Actualizar
+                </button>
             </div>
-        </div>
-        
-        <div class="flex items-center space-x-3">
-            <span id="sync-status" class="text-xs px-3 py-1.5 rounded-full bg-blue-500/10 text-blue-400 border border-blue-500/20 flex items-center space-x-2">
-                <span class="w-2 h-2 rounded-full bg-blue-400 animate-pulse"></span>
-                <span>Sincronizando archivos...</span>
-            </span>
         </div>
     </header>
 
-    <div class="flex-1 flex flex-col md:flex-row p-6 gap-6 max-w-[1600px] w-full mx-auto">
-        
-        <aside class="w-full md:w-80 flex-shrink-0 space-y-6">
-            <div class="glass-panel rounded-2xl p-5 shadow-xl space-y-5">
+    <div class="flex-1 flex flex-col md:flex-row p-4 sm:p-6 gap-6 max-w-[1600px] w-full mx-auto">
+        <aside class="w-full md:w-80 flex-shrink-0 space-y-4">
+            <section class="glass-panel rounded-2xl p-5 shadow-xl space-y-4" aria-labelledby="filters-heading">
                 <div class="flex items-center justify-between border-b border-border pb-3">
-                    <h2 class="text-sm font-semibold uppercase tracking-wider text-gray-300">Filtros Cruzados</h2>
-                    <button onclick="resetFilters()" class="text-xs text-blue-400 hover:text-blue-300 transition">Limpiar</button>
+                    <h2 id="filters-heading" class="text-sm font-semibold uppercase tracking-wider text-slate-700">Filtros</h2>
+                    <button id="clear-filters" type="button" class="text-xs text-red-300 hover:text-red-200 transition">Limpiar</button>
                 </div>
 
                 <div class="space-y-1.5">
-                    <label class="text-xs font-medium text-gray-400">Sector Territorial</label>
-                    <select id="filter-sector" onchange="applyFilters()" class="w-full bg-darker border border-border rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-blue-500 transition">
-                        <option value="">Todos los Sectores</option>
-                    </select>
+                    <label for="filter-search" class="text-xs font-medium text-gray-600">Buscar paciente o RUN</label>
+                    <input id="filter-search" type="search" placeholder="Nombre o RUN…" class="w-full bg-darker border border-border rounded-xl px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-gray-400 focus:outline-none focus:border-red-500 transition">
                 </div>
-
                 <div class="space-y-1.5">
-                    <label class="text-xs font-medium text-gray-400">Estamento / Instrumento</label>
-                    <select id="filter-estamento" onchange="applyFilters()" class="w-full bg-darker border border-border rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-blue-500 transition">
-                        <option value="">Todos los Estamentos</option>
+                    <label for="filter-sector" class="text-xs font-medium text-gray-600">Sector territorial</label>
+                    <select id="filter-sector" class="w-full bg-darker border border-border rounded-xl px-3.5 py-2.5 text-sm text-slate-900 focus:outline-none focus:border-red-500 transition">
+                        <option value="">Todos los sectores</option>
                     </select>
                 </div>
-
                 <div class="space-y-1.5">
-                    <label class="text-xs font-medium text-gray-400">Tipo de Registro</label>
-                    <select id="filter-tipo" onchange="applyFilters()" class="w-full bg-darker border border-border rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-blue-500 transition">
-                        <option value="">Todos (Atenciones y NSP)</option>
-                        <option value="ATENCION">Solo Atenciones</option>
-                        <option value="NSP">Solo Inasistencias (NSP)</option>
+                    <label for="filter-instrumento" class="text-xs font-medium text-gray-600">Instrumento / atención</label>
+                    <select id="filter-instrumento" class="w-full bg-darker border border-border rounded-xl px-3.5 py-2.5 text-sm text-slate-900 focus:outline-none focus:border-red-500 transition">
+                        <option value="">Todos los instrumentos</option>
                     </select>
                 </div>
-
                 <div class="space-y-1.5">
-                    <label class="text-xs font-medium text-gray-400">Funcionario / Profesional</label>
-                    <select id="filter-funcionario" onchange="applyFilters()" class="w-full bg-darker border border-border rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-blue-500 transition">
-                        <option value="">Todos los Funcionarios</option>
+                    <label for="filter-tipo" class="text-xs font-medium text-gray-600">Tipo de registro</label>
+                    <select id="filter-tipo" class="w-full bg-darker border border-border rounded-xl px-3.5 py-2.5 text-sm text-slate-900 focus:outline-none focus:border-red-500 transition">
+                        <option value="">Todos (atenciones y NSP)</option>
+                        <option value="ATENCION">Solo atenciones</option>
+                        <option value="NSP">Solo inasistencias (NSP)</option>
                     </select>
                 </div>
+                <div class="space-y-1.5">
+                    <label for="filter-funcionario" class="text-xs font-medium text-gray-600">Funcionario / profesional</label>
+                    <select id="filter-funcionario" class="w-full bg-darker border border-border rounded-xl px-3.5 py-2.5 text-sm text-slate-900 focus:outline-none focus:border-red-500 transition">
+                        <option value="">Todos los funcionarios</option>
+                    </select>
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                    <div class="space-y-1.5">
+                        <label for="filter-from" class="text-xs font-medium text-gray-600">Desde</label>
+                        <input id="filter-from" type="date" class="w-full bg-darker border border-border rounded-xl px-2.5 py-2.5 text-sm text-slate-900 focus:outline-none focus:border-red-500 transition">
+                    </div>
+                    <div class="space-y-1.5">
+                        <label for="filter-to" class="text-xs font-medium text-gray-600">Hasta</label>
+                        <input id="filter-to" type="date" class="w-full bg-darker border border-border rounded-xl px-2.5 py-2.5 text-sm text-slate-900 focus:outline-none focus:border-red-500 transition">
+                    </div>
+                </div>
+            </section>
+
+            <div id="error-panel" class="hidden rounded-2xl p-4 bg-red-500/10 border border-red-500/30 text-sm text-red-200" role="alert">
+                <p class="font-semibold text-red-800">No fue posible actualizar los datos.</p>
+                <p id="error-message" class="mt-1 text-xs text-red-700"></p>
             </div>
         </aside>
 
-        <main class="flex-1 flex flex-col space-y-6">
-            
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                <div class="glass-panel rounded-2xl p-5 shadow-xl border border-border">
-                    <p class="text-xs font-medium text-gray-400 uppercase tracking-wider">Atenciones Totales</p>
-                    <h3 id="kpi-atenciones" class="text-3xl font-bold text-white mt-2">0</h3>
-                </div>
-                <div class="glass-panel rounded-2xl p-5 shadow-xl border border-border">
-                    <p class="text-xs font-medium text-gray-400 uppercase tracking-wider">Inasistencias (NSP)</p>
-                    <h3 id="kpi-nsp" class="text-3xl font-bold text-red-400 mt-2">0</h3>
-                </div>
-                <div class="glass-panel rounded-2xl p-5 shadow-xl border border-border">
-                    <p class="text-xs font-medium text-gray-400 uppercase tracking-wider">Tasa de Ausentismo</p>
-                    <h3 id="kpi-tasa" class="text-3xl font-bold text-amber-400 mt-2">0%</h3>
-                </div>
-                <div class="glass-panel rounded-2xl p-5 shadow-xl border border-border">
-                    <p class="text-xs font-medium text-gray-400 uppercase tracking-wider">Listos para Rescate</p>
-                    <h3 id="kpi-rescate" class="text-3xl font-bold text-blue-400 mt-2">0</h3>
-                </div>
-            </div>
+        <main class="flex-1 flex flex-col space-y-6 min-w-0">
+            <section class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4" aria-label="Indicadores">
+                <article class="glass-panel rounded-2xl p-5 shadow-xl border border-border">
+                    <p class="text-xs font-medium text-gray-500 uppercase tracking-wider">Atenciones</p>
+                    <h2 id="kpi-atenciones" class="text-3xl font-bold text-blue-700 mt-2">0</h2>
+                    <p class="text-xs text-gray-500 mt-1">en el resultado filtrado</p>
+                </article>
+                <article class="glass-panel rounded-2xl p-5 shadow-xl border border-border">
+                    <p class="text-xs font-medium text-gray-500 uppercase tracking-wider">Inasistencias (NSP)</p>
+                    <h2 id="kpi-nsp" class="text-3xl font-bold text-blue-600 mt-2">0</h2>
+                    <p class="text-xs text-gray-500 mt-1">en el resultado filtrado</p>
+                </article>
+                <article class="glass-panel rounded-2xl p-5 shadow-xl border border-border">
+                    <p class="text-xs font-medium text-gray-500 uppercase tracking-wider">Tasa de ausentismo</p>
+                    <h2 id="kpi-tasa" class="text-3xl font-bold text-sky-600 mt-2">0%</h2>
+                    <p class="text-xs text-gray-500 mt-1">NSP / (atenciones + NSP)</p>
+                </article>
+                <article class="glass-panel rounded-2xl p-5 shadow-xl border border-border">
+                    <p class="text-xs font-medium text-gray-500 uppercase tracking-wider">Listos para rescate</p>
+                    <h2 id="kpi-rescate" class="text-3xl font-bold text-indigo-600 mt-2">0</h2>
+                    <p class="text-xs text-gray-500 mt-1">inasistencias filtradas</p>
+                </article>
+            </section>
 
-            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                <div class="glass-panel rounded-2xl p-6 shadow-xl">
-                    <h3 class="text-sm font-semibold text-gray-300 mb-4">Registros por Sector</h3>
-                    <div class="relative h-72">
-                        <canvas id="chartSector"></canvas>
+            <section class="grid grid-cols-1 xl:grid-cols-2 gap-6" aria-label="Gráficos">
+                <div class="glass-panel rounded-2xl p-5 shadow-xl">
+                    <h2 class="text-sm font-semibold text-slate-700 mb-4">Registros por sector</h2>
+                    <div class="relative h-72"><canvas id="chart-sector"></canvas></div>
+                </div>
+                <div class="glass-panel rounded-2xl p-5 shadow-xl">
+                    <h2 class="text-sm font-semibold text-slate-700 mb-4">Distribución por funcionario</h2>
+                    <div class="relative h-72"><canvas id="chart-funcionario"></canvas></div>
+                </div>
+            </section>
+
+            <section class="glass-panel rounded-2xl shadow-xl overflow-hidden" aria-labelledby="detail-heading">
+                <div class="px-5 py-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-border">
+                    <div>
+                        <h2 id="detail-heading" class="text-sm font-semibold text-slate-800">Detalle de registros</h2>
+                        <p id="results-summary" class="text-xs text-gray-500 mt-1">0 registros</p>
+                    </div>
+                    <button id="export-button" type="button" class="text-xs font-medium px-3 py-2 rounded-lg bg-rose-700 hover:bg-rose-600 disabled:bg-rose-950 disabled:text-rose-300 transition focus:outline-none focus:ring-2 focus:ring-rose-400">
+                        Exportar CSV filtrado
+                    </button>
+                </div>
+                <div class="table-wrap overflow-auto">
+                    <table class="w-full min-w-[850px] text-left text-sm text-slate-700">
+                        <thead class="bg-darker text-gray-600 uppercase text-xs border-b border-border">
+                            <tr>
+                                <th scope="col" class="p-3">Fecha</th>
+                                <th scope="col" class="p-3">RUN</th>
+                                <th scope="col" class="p-3">Paciente</th>
+                                <th scope="col" class="p-3">Sector</th>
+                                <th scope="col" class="p-3">Instrumento</th>
+                                <th scope="col" class="p-3">Estado</th>
+                                <th scope="col" class="p-3">Funcionario</th>
+                            </tr>
+                        </thead>
+                        <tbody id="table-detalle-body" class="divide-y divide-border/50"></tbody>
+                    </table>
+                </div>
+                <div class="px-5 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-t border-border">
+                    <span id="pagination-summary" class="text-xs text-gray-500">Sin registros</span>
+                    <div class="flex gap-2">
+                        <button id="previous-page" type="button" class="text-xs px-3 py-1.5 rounded-lg border border-border hover:bg-card disabled:opacity-40 disabled:cursor-not-allowed transition">Anterior</button>
+                        <button id="next-page" type="button" class="text-xs px-3 py-1.5 rounded-lg border border-border hover:bg-card disabled:opacity-40 disabled:cursor-not-allowed transition">Siguiente</button>
                     </div>
                 </div>
-                <div class="glass-panel rounded-2xl p-6 shadow-xl">
-                    <h3 class="text-sm font-semibold text-gray-300 mb-4">Distribución por Funcionario</h3>
-                    <div class="relative h-72">
-                        <canvas id="chartFuncionario"></canvas>
-                    </div>
-                </div>
-            </div>
-
-            <div class="glass-panel rounded-2xl p-6 shadow-xl overflow-x-auto">
-                <h3 class="text-sm font-semibold text-gray-300 mb-4">Detalle Combinado de Registros Filtrados</h3>
-                <table class="w-full text-left text-sm text-gray-300">
-                    <thead class="bg-darker text-gray-400 uppercase text-xs border-b border-border">
-                        <tr>
-                            <th class="p-3">RUN</th>
-                            <th class="p-3">Paciente</th>
-                            <th class="p-3">Sector</th>
-                            <th class="p-3">Estamento</th>
-                            <th class="p-3">Estado</th>
-                            <th class="p-3">Funcionario</th>
-                        </tr>
-                    </thead>
-                    <tbody id="table-detalle-body" class="divide-y divide-border/50">
-                        </tbody>
-                </table>
-            </div>
-
+            </section>
         </main>
     </div>
 
     <script>
+        'use strict';
+
+        const URL_ACTIVIDADES = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vRPq5Duh533XgqMIDvpkgWJlW6Rh2NUw7wQCXIHg7Km6Czp1ScF4XZTtC2UTWRG-Pw5l2Z48kPwlbOc/pub?output=csv';
+        const URL_INASISTENTES = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vTys8Skb1Q3mywLKFgs2obMlQanwFa4L6xbzXq_L13W0cjEcBJVYqQsGeXFhE65ISTGv9yB8tYOh0Vu/pub?output=csv';
+        const PAGE_SIZE = 50;
+        const PALETTE = ['#e11d48', '#2563eb', '#059669', '#f59e0b', '#7c3aed', '#06b6d4', '#ea580c', '#db2777', '#65a30d', '#4f46e5'];
+
         let globalData = [];
+        let filteredData = [];
+        let currentPage = 1;
         let chartSectorInstance = null;
         let chartFuncionarioInstance = null;
 
-        const URL_ACTIVIDADES = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vTo7I_9Vnxv3OA6yAWKODmxD0RiruSyDpSdci5BA7Kl-enxn5g1DnGzKN1FOfWRKwr2KkbFrX-cRV-n/pub?output=csv';
-        const URL_INASISTENTES = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vRUWpiXo7dlyB9Vgw32oc0hp7EgEjtkjN5hntpM0ds6Vx8_7O386vQTswYYtJoiAQ/pub?output=csv';
-
-        window.addEventListener('DOMContentLoaded', async () => {
-            await cargarAmbosArchivos();
+        document.addEventListener('DOMContentLoaded', function () {
+            bindEvents();
+            cargarAmbosArchivos();
         });
 
-        async function cargarAmbosArchivos() {
-            const statusBadge = document.getElementById('sync-status');
-            try {
-                const [respAct, respInas] = await Promise.all([
-                    fetch(URL_ACTIVIDADES),
-                    fetch(URL_INASISTENTES)
-                ]);
-
-                const textAct = await respAct.text();
-                const textInas = await respInas.text();
-
-                // Procesar Actividades (Funcionario en Columna P -> índice 15)
-                const datosActividades = parseCSVFijo(textAct, 'ATENCION', 15);
-                
-                // Procesar Inasistentes (Funcionario en Columna C -> índice 2)
-                const datosInasistentes = parseCSVFijo(textInas, 'NSP', 2);
-
-                globalData = [...datosActividades, ...datosInasistentes];
-
-                statusBadge.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-400"></span><span class="text-emerald-400">Sincronizado correctamente</span>`;
-
-                populateFilters();
-                applyFilters();
-
-            } catch (error) {
-                console.error("Error al sincronizar las fuentes:", error);
-                statusBadge.innerHTML = `<span class="w-2 h-2 rounded-full bg-red-400"></span><span class="text-red-400">Error de conexión</span>`;
-            }
-        }
-
-        function parseCSVLine(line) {
-            let row = [];
-            let inQuotes = false;
-            let current = '';
-            for (let i = 0; i < line.length; i++) {
-                let char = line[i];
-                if (char === '"') {
-                    inQuotes = !inQuotes;
-                } else if (char === ',' && !inQuotes) {
-                    row.push(current.replace(/^"|"$/g, '').trim());
-                    current = '';
-                } else {
-                    current += char;
-                }
-            }
-            row.push(current.replace(/^"|"$/g, '').trim());
-            return row;
-        }
-
-        function parseCSVFijo(text, defaultTipo, indiceFuncionario) {
-            const lines = text.split('\n').map(l => l.trim()).filter(l => l);
-            if (lines.length < 2) return [];
-
-            let dataset = [];
-            // Omitir la fila 0 (encabezados)
-            for (let i = 1; i < lines.length; i++) {
-                let row = parseCSVLine(lines[i]);
-                if (row.length < 2) continue;
-
-                let run = row[1] || row[0] || '';
-                if (!run || run === '' || run.toUpperCase() === 'RUN' || run.toUpperCase() === 'RUT') continue;
-
-                let funcionario = row[indiceFuncionario] || 'No Asignado';
-
-                dataset.push({
-                    tipo: defaultTipo,
-                    run: run,
-                    paciente: row[2] || 'Sin Nombre',
-                    sector: row[6] || row[3] || 'General',
-                    estamento: row[7] || 'General',
-                    funcionario: funcionario
+        function bindEvents() {
+            ['filter-search', 'filter-sector', 'filter-instrumento', 'filter-tipo', 'filter-funcionario', 'filter-from', 'filter-to'].forEach(function (id) {
+                const element = document.getElementById(id);
+                element.addEventListener(id === 'filter-search' ? 'input' : 'change', function () {
+                    currentPage = 1;
+                    applyFilters();
                 });
-            }
-            return dataset;
-        }
-
-        function populateFilters() {
-            const getUnique = (key) => [...new Set(globalData.map(i => i[key]))].filter(Boolean).sort();
-            
-            ['sector', 'estamento', 'funcionario'].forEach(k => {
-                const sel = document.getElementById('filter-' + k);
-                if (sel) {
-                    const currentVal = sel.value;
-                    sel.innerHTML = `<option value="">Todos los ${k.charAt(0).toUpperCase() + k.slice(1)}s</option>` + 
-                        getUnique(k).map(v => `<option value="${v}">${v}</option>`).join('');
-                    sel.value = currentVal;
+            });
+            document.getElementById('clear-filters').addEventListener('click', resetFilters);
+            document.getElementById('refresh-button').addEventListener('click', cargarAmbosArchivos);
+            document.getElementById('export-button').addEventListener('click', exportFilteredData);
+            document.getElementById('previous-page').addEventListener('click', function () {
+                if (currentPage > 1) {
+                    currentPage -= 1;
+                    renderTable(filteredData);
+                }
+            });
+            document.getElementById('next-page').addEventListener('click', function () {
+                const totalPages = Math.ceil(filteredData.length / PAGE_SIZE);
+                if (currentPage < totalPages) {
+                    currentPage += 1;
+                    renderTable(filteredData);
                 }
             });
         }
 
+        async function cargarAmbosArchivos() {
+            const refreshButton = document.getElementById('refresh-button');
+            setStatus('loading', 'Sincronizando datos…');
+            refreshButton.disabled = true;
+            hideError();
+
+            try {
+                const responses = await Promise.all([
+                    fetchCsv(URL_ACTIVIDADES, 'actividades'),
+                    fetchCsv(URL_INASISTENTES, 'inasistencias')
+                ]);
+
+                const datosActividades = parseSource(responses[0], 'ATENCION');
+                const datosInasistentes = parseSource(responses[1], 'NSP');
+                globalData = datosActividades.concat(datosInasistentes).sort(compareByDateDescending);
+
+                if (!globalData.length) {
+                    throw new Error('Las fuentes se descargaron, pero no contienen registros válidos.');
+                }
+
+                populateFilters();
+                currentPage = 1;
+                applyFilters();
+                setStatus('success', globalData.length.toLocaleString('es-CL') + ' registros actualizados');
+                document.getElementById('last-update').textContent = 'Última actualización: ' + new Intl.DateTimeFormat('es-CL', {
+                    dateStyle: 'medium',
+                    timeStyle: 'short'
+                }).format(new Date());
+            } catch (error) {
+                console.error('Error al sincronizar las fuentes:', error);
+                setStatus('error', 'Error al actualizar');
+                showError(error.message || 'No se pudo conectar con las fuentes publicadas de Google Sheets.');
+                if (!globalData.length) {
+                    updateUI([]);
+                }
+            } finally {
+                refreshButton.disabled = false;
+            }
+        }
+
+        async function fetchCsv(url, label) {
+            const response = await fetch(url, { cache: 'no-store' });
+            if (!response.ok) {
+                throw new Error('La fuente de ' + label + ' devolvió el error ' + response.status + '.');
+            }
+            const text = await response.text();
+            if (!text.trim()) {
+                throw new Error('La fuente de ' + label + ' está vacía.');
+            }
+            return text;
+        }
+
+        function parseCSV(text) {
+            const rows = [];
+            let row = [];
+            let field = '';
+            let inQuotes = false;
+            const source = text.replace(/^\uFEFF/, '');
+
+            for (let index = 0; index < source.length; index += 1) {
+                const character = source[index];
+                const nextCharacter = source[index + 1];
+
+                if (character === '"') {
+                    if (inQuotes && nextCharacter === '"') {
+                        field += '"';
+                        index += 1;
+                    } else {
+                        inQuotes = !inQuotes;
+                    }
+                } else if (character === ',' && !inQuotes) {
+                    row.push(cleanCell(field));
+                    field = '';
+                } else if ((character === '\n' || character === '\r') && !inQuotes) {
+                    if (character === '\r' && nextCharacter === '\n') {
+                        index += 1;
+                    }
+                    row.push(cleanCell(field));
+                    if (row.some(function (cell) { return cell !== ''; })) {
+                        rows.push(row);
+                    }
+                    row = [];
+                    field = '';
+                } else {
+                    field += character;
+                }
+            }
+
+            row.push(cleanCell(field));
+            if (row.some(function (cell) { return cell !== ''; })) {
+                rows.push(row);
+            }
+            return rows;
+        }
+
+        function parseSource(csvText, tipo) {
+            const rows = parseCSV(csvText);
+            if (rows.length < 2) {
+                return [];
+            }
+
+            const headers = rows[0].map(normalizeHeader);
+            return rows.slice(1).map(function (row, index) {
+                const sourceRow = {};
+                headers.forEach(function (header, columnIndex) {
+                    sourceRow[header] = row[columnIndex] || '';
+                });
+
+                const record = {
+                    tipo: tipo,
+                    fecha: getField(sourceRow, ['fecha atencion', 'fecha nsp', 'fecha hora cita']),
+                    run: getField(sourceRow, ['numero tipo identificacion', 'rut paciente', 'run paciente', 'rut']),
+                    paciente: getField(sourceRow, ['paciente', 'nombre usuario', 'nombre paciente']),
+                    sector: getField(sourceRow, ['sector']) || 'Sin sector',
+                    instrumento: getField(sourceRow, ['instrumento', 'tipo de atencion']) || 'Sin instrumento',
+                    funcionario: getField(sourceRow, ['funcionario']) || 'No asignado',
+                    sourceIndex: tipo + '-' + index
+                };
+                record.fechaDate = parseSpanishDate(record.fecha);
+                return record;
+            }).filter(function (record) {
+                return Boolean(record.run || record.paciente);
+            });
+        }
+
+        function getField(record, candidates) {
+            for (let index = 0; index < candidates.length; index += 1) {
+                const value = record[normalizeHeader(candidates[index])];
+                if (value) {
+                    return value;
+                }
+            }
+            return '';
+        }
+
+        function normalizeHeader(value) {
+            return cleanCell(value)
+                .normalize('NFD')
+                .replace(/[\u0300-\u036f]/g, '')
+                .toLowerCase()
+                .replace(/[^a-z0-9]+/g, ' ')
+                .trim();
+        }
+
+        function cleanCell(value) {
+            return String(value || '').replace(/\u00A0/g, ' ').trim();
+        }
+
+        function parseSpanishDate(value) {
+            const match = String(value || '').match(/(\d{1,2})[-/](\d{1,2})[-/](\d{4})/);
+            if (!match) {
+                return null;
+            }
+            const date = new Date(Number(match[3]), Number(match[2]) - 1, Number(match[1]));
+            return Number.isNaN(date.getTime()) ? null : date;
+        }
+
+        function compareByDateDescending(first, second) {
+            const firstTime = first.fechaDate ? first.fechaDate.getTime() : 0;
+            const secondTime = second.fechaDate ? second.fechaDate.getTime() : 0;
+            return secondTime - firstTime;
+        }
+
+        function populateFilters() {
+            populateSelect('filter-sector', 'sector', 'Todos los sectores');
+            populateSelect('filter-instrumento', 'instrumento', 'Todos los instrumentos');
+            populateSelect('filter-funcionario', 'funcionario', 'Todos los funcionarios');
+        }
+
+        function populateSelect(selectId, key, placeholder) {
+            const select = document.getElementById(selectId);
+            const currentValue = select.value;
+            const values = Array.from(new Set(globalData.map(function (record) {
+                return record[key];
+            }).filter(Boolean))).sort(function (first, second) {
+                return first.localeCompare(second, 'es');
+            });
+
+            select.replaceChildren();
+            const emptyOption = new Option(placeholder, '');
+            select.add(emptyOption);
+            values.forEach(function (value) {
+                select.add(new Option(value, value));
+            });
+            select.value = values.includes(currentValue) ? currentValue : '';
+        }
+
         function resetFilters() {
+            document.getElementById('filter-search').value = '';
             document.getElementById('filter-sector').value = '';
-            document.getElementById('filter-estamento').value = '';
+            document.getElementById('filter-instrumento').value = '';
             document.getElementById('filter-tipo').value = '';
             document.getElementById('filter-funcionario').value = '';
+            document.getElementById('filter-from').value = '';
+            document.getElementById('filter-to').value = '';
+            currentPage = 1;
             applyFilters();
         }
 
         function applyFilters() {
-            const s = document.getElementById('filter-sector').value;
-            const e = document.getElementById('filter-estamento').value;
-            const t = document.getElementById('filter-tipo').value;
-            const f = document.getElementById('filter-funcionario').value;
+            const search = normalizeSearch(document.getElementById('filter-search').value);
+            const sector = document.getElementById('filter-sector').value;
+            const instrumento = document.getElementById('filter-instrumento').value;
+            const tipo = document.getElementById('filter-tipo').value;
+            const funcionario = document.getElementById('filter-funcionario').value;
+            const from = dateFromInput(document.getElementById('filter-from').value);
+            const to = dateFromInput(document.getElementById('filter-to').value, true);
 
-            const filtered = globalData.filter(i => 
-                (!s || i.sector === s) && 
-                (!e || i.estamento === e) && 
-                (!t || i.tipo === t) && 
-                (!f || i.funcionario === f)
-            );
+            filteredData = globalData.filter(function (record) {
+                const searchTarget = normalizeSearch([record.run, record.paciente, record.funcionario, record.instrumento, record.sector].join(' '));
+                const matchesSearch = !search || searchTarget.includes(search);
+                const matchesDates = (!from || (record.fechaDate && record.fechaDate >= from)) &&
+                    (!to || (record.fechaDate && record.fechaDate <= to));
 
-            updateUI(filtered);
+                return matchesSearch &&
+                    (!sector || record.sector === sector) &&
+                    (!instrumento || record.instrumento === instrumento) &&
+                    (!tipo || record.tipo === tipo) &&
+                    (!funcionario || record.funcionario === funcionario) &&
+                    matchesDates;
+            });
+
+            updateUI(filteredData);
+        }
+
+        function dateFromInput(value, endOfDay) {
+            if (!value) {
+                return null;
+            }
+            const date = new Date(value + 'T00:00:00');
+            if (endOfDay) {
+                date.setHours(23, 59, 59, 999);
+            }
+            return date;
+        }
+
+        function normalizeSearch(value) {
+            return String(value || '')
+                .normalize('NFD')
+                .replace(/[\u0300-\u036f]/g, '')
+                .toLowerCase()
+                .replace(/\s+/g, ' ')
+                .trim();
         }
 
         function updateUI(data) {
-            const total = data.length;
-            const nspCount = data.filter(i => i.tipo === 'NSP').length;
-            const atencionCount = data.filter(i => i.tipo === 'ATENCION').length;
-            const tasaAusentismo = (atencionCount + nspCount) > 0 ? ((nspCount / (atencionCount + nspCount)) * 100).toFixed(1) : 0;
+            const atencionCount = data.filter(function (record) { return record.tipo === 'ATENCION'; }).length;
+            const nspCount = data.filter(function (record) { return record.tipo === 'NSP'; }).length;
+            const total = atencionCount + nspCount;
+            const tasaAusentismo = total ? ((nspCount / total) * 100).toFixed(1) : '0.0';
 
-            document.getElementById('kpi-atenciones').innerText = atencionCount;
-            document.getElementById('kpi-nsp').innerText = nspCount;
-            document.getElementById('kpi-tasa').innerText = tasaAusentismo + '%';
-            document.getElementById('kpi-rescate').innerText = nspCount;
+            document.getElementById('kpi-atenciones').textContent = atencionCount.toLocaleString('es-CL');
+            document.getElementById('kpi-nsp').textContent = nspCount.toLocaleString('es-CL');
+            document.getElementById('kpi-tasa').textContent = tasaAusentismo + '%';
+            document.getElementById('kpi-rescate').textContent = nspCount.toLocaleString('es-CL');
+            document.getElementById('results-summary').textContent = data.length.toLocaleString('es-CL') + ' registro' + (data.length === 1 ? '' : 's') + ' encontrados';
+            document.getElementById('export-button').disabled = data.length === 0;
 
-            const tbody = document.getElementById('table-detalle-body');
-            tbody.innerHTML = data.slice(0, 50).map(row => `
-                <tr class="hover:bg-card/50 transition">
-                    <td class="p-3 font-mono text-xs text-blue-400">${row.run}</td>
-                    <td class="p-3 font-medium text-white">${row.paciente}</td>
-                    <td class="p-3">${row.sector}</td>
-                    <td class="p-3">${row.estamento}</td>
-                    <td class="p-3">
-                        <span class="px-2 py-0.5 rounded-md text-xs font-medium ${row.tipo === 'NSP' ? 'bg-red-500/10 text-red-400 border border-red-500/20' : 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20'}">
-                            ${row.tipo === 'NSP' ? 'INASISTENCIA (NSP)' : 'ATENCIÓN'}
-                        </span>
-                    </td>
-                    <td class="p-3">${row.funcionario}</td>
-                </tr>
-            `).join('') || `<tr><td colspan="6" class="p-4 text-center text-gray-500">No se encontraron registros con los filtros seleccionados.</td></tr>`;
-
+            const maxPage = Math.max(1, Math.ceil(data.length / PAGE_SIZE));
+            currentPage = Math.min(currentPage, maxPage);
+            renderTable(data);
             updateCharts(data);
         }
 
+        function renderTable(data) {
+            const tbody = document.getElementById('table-detalle-body');
+            const totalPages = Math.max(1, Math.ceil(data.length / PAGE_SIZE));
+            const startIndex = (currentPage - 1) * PAGE_SIZE;
+            const pageRows = data.slice(startIndex, startIndex + PAGE_SIZE);
+
+            if (!pageRows.length) {
+                tbody.innerHTML = '<tr><td colspan="7" class="p-8 text-center text-gray-500">No se encontraron registros con los filtros seleccionados.</td></tr>';
+            } else {
+                tbody.innerHTML = pageRows.map(function (record) {
+                    const statusClass = record.tipo === 'NSP'
+                        ? 'bg-red-100 text-red-700 border-red-200'
+                        : 'bg-rose-100 text-rose-700 border-rose-200';
+                    const statusText = record.tipo === 'NSP' ? 'INASISTENCIA (NSP)' : 'ATENCIÓN';
+                    return '<tr class="hover:bg-card/50 transition">' +
+                        '<td class="p-3 whitespace-nowrap text-gray-500">' + escapeHTML(record.fecha || 'Sin fecha') + '</td>' +
+                        '<td class="p-3 font-mono text-xs text-blue-700 whitespace-nowrap">' + escapeHTML(record.run || 'Sin RUN') + '</td>' +
+                        '<td class="p-3 font-medium text-slate-900">' + escapeHTML(record.paciente || 'Sin nombre') + '</td>' +
+                        '<td class="p-3">' + escapeHTML(record.sector) + '</td>' +
+                        '<td class="p-3">' + escapeHTML(record.instrumento) + '</td>' +
+                        '<td class="p-3 whitespace-nowrap"><span class="px-2 py-1 rounded-md text-xs font-medium border ' + statusClass + '">' + statusText + '</span></td>' +
+                        '<td class="p-3">' + escapeHTML(record.funcionario) + '</td>' +
+                        '</tr>';
+                }).join('');
+            }
+
+            const start = data.length ? startIndex + 1 : 0;
+            const end = Math.min(startIndex + PAGE_SIZE, data.length);
+            document.getElementById('pagination-summary').textContent = data.length
+                ? 'Mostrando ' + start + '–' + end + ' de ' + data.length.toLocaleString('es-CL') + ' · Página ' + currentPage + ' de ' + totalPages
+                : 'Sin registros';
+            document.getElementById('previous-page').disabled = currentPage <= 1 || !data.length;
+            document.getElementById('next-page').disabled = currentPage >= totalPages || !data.length;
+        }
+
         function updateCharts(data) {
-            const sectorCounts = {};
-            data.forEach(i => { sectorCounts[i.sector] = (sectorCounts[i.sector] || 0) + 1; });
-            
-            const ctxSector = document.getElementById('chartSector').getContext('2d');
-            if (chartSectorInstance) chartSectorInstance.destroy();
-            chartSectorInstance = new Chart(ctxSector, {
+            const sectorData = aggregate(data, 'sector', 12);
+            const funcionarioData = aggregate(data, 'funcionario', 10);
+            const commonOptions = {
+                responsive: true,
+                maintainAspectRatio: false,
+                animation: { duration: 250 },
+                plugins: {
+                    legend: { labels: { color: '#475569', boxWidth: 12, font: { size: 11 } } },
+                    tooltip: { backgroundColor: '#111827', titleColor: '#fff', bodyColor: '#e5e7eb' }
+                }
+            };
+
+            if (chartSectorInstance) {
+                chartSectorInstance.destroy();
+            }
+            chartSectorInstance = new Chart(document.getElementById('chart-sector'), {
                 type: 'bar',
                 data: {
-                    labels: Object.keys(sectorCounts),
+                    labels: sectorData.labels,
                     datasets: [{
                         label: 'Registros',
-                        data: Object.values(sectorCounts),
-                        backgroundColor: 'rgba(59, 130, 246, 0.6)',
-                        borderColor: 'rgba(59, 130, 246, 1)',
+                        data: sectorData.values,
+                        backgroundColor: 'rgba(225, 29, 72, .65)',
+                        borderColor: '#fb7185',
                         borderWidth: 1,
                         borderRadius: 6
                     }]
                 },
-                options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
+                options: Object.assign({}, commonOptions, {
+                    plugins: Object.assign({}, commonOptions.plugins, { legend: { display: false } }),
+                    scales: {
+                        x: { ticks: { color: '#64748b', maxRotation: 35, minRotation: 0 }, grid: { display: false } },
+                        y: { beginAtZero: true, ticks: { color: '#64748b', precision: 0 }, grid: { color: 'rgba(253, 205, 211, .8)' } }
+                    }
+                })
             });
 
-            const funcCounts = {};
-            data.forEach(i => { funcCounts[i.funcionario] = (funcCounts[i.funcionario] || 0) + 1; });
-
-            const ctxFunc = document.getElementById('chartFuncionario').getContext('2d');
-            if (chartFuncionarioInstance) chartFuncionarioInstance.destroy();
-            chartFuncionarioInstance = new Chart(ctxFunc, {
+            if (chartFuncionarioInstance) {
+                chartFuncionarioInstance.destroy();
+            }
+            chartFuncionarioInstance = new Chart(document.getElementById('chart-funcionario'), {
                 type: 'doughnut',
                 data: {
-                    labels: Object.keys(funcCounts),
+                    labels: funcionarioData.labels,
                     datasets: [{
-                        data: Object.values(funcCounts),
-                        backgroundColor: ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#06b6d4']
+                        data: funcionarioData.values,
+                        backgroundColor: funcionarioData.values.map(function (_, index) { return PALETTE[index % PALETTE.length]; }),
+                        borderColor: '#1f2937',
+                        borderWidth: 2
                     }]
                 },
-                options: { responsive: true, maintainAspectRatio: false }
+                options: Object.assign({}, commonOptions, {
+                    cutout: '60%',
+                    plugins: Object.assign({}, commonOptions.plugins, {
+                        legend: { position: 'right', labels: { color: '#475569', boxWidth: 12, font: { size: 11 } } }
+                    })
+                })
             });
+        }
+
+        function aggregate(data, key, limit) {
+            const counts = data.reduce(function (result, record) {
+                const value = record[key] || 'Sin información';
+                result[value] = (result[value] || 0) + 1;
+                return result;
+            }, {});
+            const entries = Object.entries(counts).sort(function (first, second) {
+                return second[1] - first[1];
+            });
+            if (!entries.length) {
+                return { labels: ['Sin registros'], values: [0] };
+            }
+            if (entries.length > limit) {
+                const visible = entries.slice(0, limit);
+                const otherTotal = entries.slice(limit).reduce(function (total, entry) { return total + entry[1]; }, 0);
+                visible.push(['Otros', otherTotal]);
+                return { labels: visible.map(function (entry) { return entry[0]; }), values: visible.map(function (entry) { return entry[1]; }) };
+            }
+            return { labels: entries.map(function (entry) { return entry[0]; }), values: entries.map(function (entry) { return entry[1]; }) };
+        }
+
+        function exportFilteredData() {
+            if (!filteredData.length) {
+                return;
+            }
+            const rows = [
+                ['Fecha', 'Tipo', 'RUN', 'Paciente', 'Sector', 'Instrumento', 'Funcionario'],
+                ...filteredData.map(function (record) {
+                    return [record.fecha, record.tipo === 'NSP' ? 'Inasistencia (NSP)' : 'Atención', record.run, record.paciente, record.sector, record.instrumento, record.funcionario];
+                })
+            ];
+            const csv = '\uFEFF' + rows.map(function (row) {
+                return row.map(csvValue).join(',');
+            }).join('\r\n');
+            const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = 'monitoreo-filtrado-' + new Date().toISOString().slice(0, 10) + '.csv';
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+            window.setTimeout(function () { URL.revokeObjectURL(url); }, 0);
+        }
+
+        function csvValue(value) {
+            return '"' + String(value || '').replace(/"/g, '""') + '"';
+        }
+
+        function escapeHTML(value) {
+            return String(value || '').replace(/[&<>"']/g, function (character) {
+                return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' }[character];
+            });
+        }
+
+        function setStatus(state, message) {
+            const status = document.getElementById('sync-status');
+            const dot = document.getElementById('status-dot');
+            const text = document.getElementById('status-text');
+            const classes = {
+                loading: ['bg-red-500/10', 'text-red-700', 'border-red-500/20', 'bg-red-400', 'animate-pulse'],
+                success: ['bg-rose-500/10', 'text-rose-700', 'border-rose-500/20', 'bg-rose-500'],
+                error: ['bg-red-950/60', 'text-red-200', 'border-red-700/50', 'bg-red-400']
+            };
+            status.className = 'text-xs px-3 py-1.5 rounded-full border flex items-center gap-2 ' + classes[state].slice(0, 3).join(' ');
+            dot.className = 'w-2 h-2 rounded-full ' + classes[state].slice(3).join(' ');
+            text.textContent = message;
+        }
+
+        function showError(message) {
+            document.getElementById('error-message').textContent = message;
+            document.getElementById('error-panel').classList.remove('hidden');
+        }
+
+        function hideError() {
+            document.getElementById('error-panel').classList.add('hidden');
         }
     </script>
 </body>
