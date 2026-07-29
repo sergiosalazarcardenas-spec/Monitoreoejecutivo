@@ -329,11 +329,17 @@
                 return [];
             }
 
-            const headers = rows[0].map(normalizeHeader);
+            const columns = rows[0].map(function (header, columnIndex) {
+                const label = cleanCell(header) || 'Columna ' + (columnIndex + 1);
+                return { label: label, key: normalizeHeader(label) };
+            });
             return rows.slice(1).map(function (row, index) {
                 const sourceRow = {};
-                headers.forEach(function (header, columnIndex) {
-                    sourceRow[header] = row[columnIndex] || '';
+                const sourceData = {};
+                columns.forEach(function (column, columnIndex) {
+                    const value = row[columnIndex] || '';
+                    sourceRow[column.key] = value;
+                    sourceData[column.label] = value;
                 });
 
                 const record = {
@@ -344,6 +350,7 @@
                     sector: getField(sourceRow, ['sector']) || 'Sin sector',
                     instrumento: getField(sourceRow, ['instrumento', 'tipo de atencion']) || 'Sin instrumento',
                     funcionario: getField(sourceRow, ['funcionario']) || 'No asignado',
+                    sourceData: sourceData,
                     sourceIndex: tipo + '-' + index
                 };
                 record.fechaDate = parseSpanishDate(record.fecha);
@@ -627,24 +634,34 @@
                 return;
             }
 
-            const rows = [
-                ['Fecha', 'Tipo', 'RUN', 'Paciente', 'Sector', 'Instrumento', 'Funcionario'],
-                ...filteredData.map(function (record) {
-                    return [record.fecha, record.tipo === 'NSP' ? 'Inasistencia (NSP)' : 'Atención', record.run, record.paciente, record.sector, record.instrumento, record.funcionario];
-                })
-            ];
+            const sourceColumns = [];
+            filteredData.forEach(function (record) {
+                Object.keys(record.sourceData || {}).forEach(function (column) {
+                    if (!sourceColumns.includes(column)) {
+                        sourceColumns.push(column);
+                    }
+                });
+            });
+            const headers = ['Tipo de registro'].concat(sourceColumns);
+            const rows = [headers].concat(filteredData.map(function (record) {
+                return [record.tipo === 'NSP' ? 'Inasistencia (NSP)' : 'Atención'].concat(sourceColumns.map(function (column) {
+                    return record.sourceData && record.sourceData[column] ? record.sourceData[column] : '';
+                }));
+            }));
 
             try {
                 const xlsx = window.XLSX;
                 const workbook = xlsx.utils.book_new();
                 const worksheet = xlsx.utils.aoa_to_sheet(rows);
-                worksheet['!cols'] = [
-                    { wch: 15 }, { wch: 22 }, { wch: 16 }, { wch: 36 },
-                    { wch: 42 }, { wch: 30 }, { wch: 32 }
-                ];
+                worksheet['!cols'] = headers.map(function (header, columnIndex) {
+                    const widestValue = rows.slice(0, 101).reduce(function (widest, row) {
+                        return Math.max(widest, String(row[columnIndex] || '').length);
+                    }, header.length);
+                    return { wch: Math.min(45, Math.max(12, widestValue + 2)) };
+                });
                 worksheet['!autofilter'] = { ref: worksheet['!ref'] };
                 xlsx.utils.book_append_sheet(workbook, worksheet, 'Registros filtrados');
-                xlsx.writeFile(workbook, 'monitoreo-filtrado-' + new Date().toISOString().slice(0, 10) + '.xlsx', {
+                xlsx.writeFile(workbook, 'detalle-completo-' + new Date().toISOString().slice(0, 10) + '.xlsx', {
                     bookType: 'xlsx',
                     compression: true
                 });
