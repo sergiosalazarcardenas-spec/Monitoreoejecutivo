@@ -7,7 +7,7 @@
     <title>Monitoreo Ejecutivo | Actividades e Inasistencias</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -99,15 +99,9 @@
                         <option value="">Todos los funcionarios</option>
                     </select>
                 </div>
-                <div class="grid grid-cols-2 gap-2">
-                    <div class="space-y-1.5">
-                        <label for="filter-from" class="text-xs font-medium text-gray-600">Desde</label>
-                        <input id="filter-from" type="date" class="w-full bg-darker border border-border rounded-xl px-2.5 py-2.5 text-sm text-slate-900 focus:outline-none focus:border-red-500 transition">
-                    </div>
-                    <div class="space-y-1.5">
-                        <label for="filter-to" class="text-xs font-medium text-gray-600">Hasta</label>
-                        <input id="filter-to" type="date" class="w-full bg-darker border border-border rounded-xl px-2.5 py-2.5 text-sm text-slate-900 focus:outline-none focus:border-red-500 transition">
-                    </div>
+                <div class="rounded-xl border border-red-100 bg-red-50/70 px-3.5 py-3" aria-live="polite">
+                    <p id="period-title" class="text-xs font-medium text-red-700">Mes visualizado</p>
+                    <p id="period-label" class="mt-1 text-sm font-semibold text-slate-800">Sin datos cargados</p>
                 </div>
             </section>
 
@@ -209,7 +203,7 @@
         });
 
         function bindEvents() {
-            ['filter-search', 'filter-sector', 'filter-instrumento', 'filter-tipo', 'filter-funcionario', 'filter-from', 'filter-to'].forEach(function (id) {
+            ['filter-search', 'filter-sector', 'filter-instrumento', 'filter-tipo', 'filter-funcionario'].forEach(function (id) {
                 const element = document.getElementById(id);
                 element.addEventListener(id === 'filter-search' ? 'input' : 'change', function () {
                     currentPage = 1;
@@ -401,6 +395,32 @@
             populateSelect('filter-sector', 'sector', 'Todos los sectores');
             populateSelect('filter-instrumento', 'instrumento', 'Todos los instrumentos');
             populateSelect('filter-funcionario', 'funcionario', 'Todos los funcionarios');
+            updatePeriodLegend();
+        }
+
+        function updatePeriodLegend() {
+            const periods = Array.from(new Set(globalData
+                .filter(function (record) { return record.fechaDate; })
+                .map(function (record) {
+                    return record.fechaDate.getFullYear() + '-' + String(record.fechaDate.getMonth() + 1).padStart(2, '0');
+                })
+            )).sort();
+            const title = document.getElementById('period-title');
+            const label = document.getElementById('period-label');
+
+            if (!periods.length) {
+                title.textContent = 'Mes visualizado';
+                label.textContent = 'Sin período disponible';
+                return;
+            }
+
+            const formatter = new Intl.DateTimeFormat('es-CL', { month: 'long', year: 'numeric' });
+            const labels = periods.map(function (period) {
+                const parts = period.split('-');
+                return formatter.format(new Date(Number(parts[0]), Number(parts[1]) - 1, 1));
+            });
+            title.textContent = labels.length === 1 ? 'Mes visualizado' : 'Meses visualizados';
+            label.textContent = labels.join(' · ');
         }
 
         function populateSelect(selectId, key, placeholder) {
@@ -427,8 +447,6 @@
             document.getElementById('filter-instrumento').value = '';
             document.getElementById('filter-tipo').value = '';
             document.getElementById('filter-funcionario').value = '';
-            document.getElementById('filter-from').value = '';
-            document.getElementById('filter-to').value = '';
             currentPage = 1;
             applyFilters();
         }
@@ -439,35 +457,19 @@
             const instrumento = document.getElementById('filter-instrumento').value;
             const tipo = document.getElementById('filter-tipo').value;
             const funcionario = document.getElementById('filter-funcionario').value;
-            const from = dateFromInput(document.getElementById('filter-from').value);
-            const to = dateFromInput(document.getElementById('filter-to').value, true);
 
             filteredData = globalData.filter(function (record) {
                 const searchTarget = normalizeSearch([record.run, record.paciente, record.funcionario, record.instrumento, record.sector].join(' '));
                 const matchesSearch = !search || searchTarget.includes(search);
-                const matchesDates = (!from || (record.fechaDate && record.fechaDate >= from)) &&
-                    (!to || (record.fechaDate && record.fechaDate <= to));
 
                 return matchesSearch &&
                     (!sector || record.sector === sector) &&
                     (!instrumento || record.instrumento === instrumento) &&
                     (!tipo || record.tipo === tipo) &&
-                    (!funcionario || record.funcionario === funcionario) &&
-                    matchesDates;
+                    (!funcionario || record.funcionario === funcionario);
             });
 
             updateUI(filteredData);
-        }
-
-        function dateFromInput(value, endOfDay) {
-            if (!value) {
-                return null;
-            }
-            const date = new Date(value + 'T00:00:00');
-            if (endOfDay) {
-                date.setHours(23, 59, 59, 999);
-            }
-            return date;
         }
 
         function normalizeSearch(value) {
