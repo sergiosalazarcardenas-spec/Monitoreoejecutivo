@@ -99,9 +99,12 @@
                         <option value="">Todos los funcionarios</option>
                     </select>
                 </div>
-                <div class="rounded-xl border border-red-100 bg-red-50/70 px-3.5 py-3" aria-live="polite">
-                    <p id="period-title" class="text-xs font-medium text-red-700">Mes visualizado</p>
-                    <p id="period-label" class="mt-1 text-sm font-semibold text-slate-800">Sin datos cargados</p>
+                <div class="space-y-1.5">
+                    <label for="filter-mes" class="text-xs font-medium text-gray-600">Mes de visualización</label>
+                    <select id="filter-mes" class="w-full bg-darker border border-border rounded-xl px-3.5 py-2.5 text-sm text-slate-900 focus:outline-none focus:border-red-500 transition">
+                        <option value="">Todos los meses</option>
+                    </select>
+                    <p class="text-xs text-gray-500">El listado se genera con los meses disponibles en las fuentes.</p>
                 </div>
             </section>
 
@@ -203,7 +206,7 @@
         });
 
         function bindEvents() {
-            ['filter-search', 'filter-sector', 'filter-instrumento', 'filter-tipo', 'filter-funcionario'].forEach(function (id) {
+            ['filter-search', 'filter-sector', 'filter-instrumento', 'filter-tipo', 'filter-funcionario', 'filter-mes'].forEach(function (id) {
                 const element = document.getElementById(id);
                 element.addEventListener(id === 'filter-search' ? 'input' : 'change', function () {
                     currentPage = 1;
@@ -402,32 +405,30 @@
             populateSelect('filter-sector', 'sector', 'Todos los sectores');
             populateSelect('filter-instrumento', 'instrumento', 'Todos los instrumentos');
             populateSelect('filter-funcionario', 'funcionario', 'Todos los funcionarios');
-            updatePeriodLegend();
+            populateMonthSelect();
         }
 
-        function updatePeriodLegend() {
+        function getMonthKey(date) {
+            return date
+                ? date.getFullYear() + '-' + String(date.getMonth() + 1).padStart(2, '0')
+                : '';
+        }
+
+        function populateMonthSelect() {
+            const select = document.getElementById('filter-mes');
+            const currentValue = select.value;
             const periods = Array.from(new Set(globalData
-                .filter(function (record) { return record.fechaDate; })
-                .map(function (record) {
-                    return record.fechaDate.getFullYear() + '-' + String(record.fechaDate.getMonth() + 1).padStart(2, '0');
-                })
-            )).sort();
-            const title = document.getElementById('period-title');
-            const label = document.getElementById('period-label');
-
-            if (!periods.length) {
-                title.textContent = 'Mes visualizado';
-                label.textContent = 'Sin período disponible';
-                return;
-            }
-
+                .map(function (record) { return getMonthKey(record.fechaDate); })
+                .filter(Boolean)
+            )).sort().reverse();
             const formatter = new Intl.DateTimeFormat('es-CL', { month: 'long', year: 'numeric' });
-            const labels = periods.map(function (period) {
+            select.replaceChildren();
+            select.add(new Option('Todos los meses', ''));
+            periods.forEach(function (period) {
                 const parts = period.split('-');
-                return formatter.format(new Date(Number(parts[0]), Number(parts[1]) - 1, 1));
+                select.add(new Option(formatter.format(new Date(Number(parts[0]), Number(parts[1]) - 1, 1)), period));
             });
-            title.textContent = labels.length === 1 ? 'Mes visualizado' : 'Meses visualizados';
-            label.textContent = labels.join(' · ');
+            select.value = periods.includes(currentValue) ? currentValue : '';
         }
 
         function populateSelect(selectId, key, placeholder) {
@@ -454,6 +455,7 @@
             document.getElementById('filter-instrumento').value = '';
             document.getElementById('filter-tipo').value = '';
             document.getElementById('filter-funcionario').value = '';
+            document.getElementById('filter-mes').value = '';
             currentPage = 1;
             applyFilters();
         }
@@ -464,6 +466,7 @@
             const instrumento = document.getElementById('filter-instrumento').value;
             const tipo = document.getElementById('filter-tipo').value;
             const funcionario = document.getElementById('filter-funcionario').value;
+            const mes = document.getElementById('filter-mes').value;
 
             filteredData = globalData.filter(function (record) {
                 const searchTarget = normalizeSearch([record.run, record.paciente, record.funcionario, record.instrumento, record.sector].join(' '));
@@ -473,7 +476,8 @@
                     (!sector || record.sector === sector) &&
                     (!instrumento || record.instrumento === instrumento) &&
                     (!tipo || record.tipo === tipo) &&
-                    (!funcionario || record.funcionario === funcionario);
+                    (!funcionario || record.funcionario === funcionario) &&
+                    (!mes || getMonthKey(record.fechaDate) === mes);
             });
 
             updateUI(filteredData);
